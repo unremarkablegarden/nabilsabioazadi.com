@@ -1449,6 +1449,9 @@ export interface ChannellerState {
 	// weave of theirs fades with it and is then not drawn at all. (Cut, a weave lingers broad and soft
 	// for half a minute, and so many broad filaments took half of every frame to draw.)
 	dropped?: number;
+	// 0..1 how tired they are (the tired ones, channelled-storm.ts amokStorm): their weaving wanders more, as a tired
+	// hand's does.
+	unrest?: number;
 	// Multiplies the light so it holds its brightness at any exposure.
 	gain: number;
 }
@@ -2528,7 +2531,7 @@ export function createChannellers(scene: THREE.Scene, camera: THREE.Camera, sea:
 		return target.set(camera.position.x + side, 1.3 + rise, camera.position.z - ahead);
 	};
 
-	const update = ({ time, delta, energy, waveHeight, need, hold: slowing, current, control, scout, showMasters, showSoundings, showOnly, hands, gathering, soften, tending, day, pressure, wind, heave, swellFrom, white, unusual, below, aloft, slowToRise, thermal, strength, gain, dropped = 0 }: ChannellerState) => {
+	const update = ({ time, delta, energy, waveHeight, need, hold: slowing, current, control, scout, showMasters, showSoundings, showOnly, hands, gathering, soften, tending, day, pressure, wind, heave, swellFrom, white, unusual, below, aloft, slowToRise, thermal, strength, gain, dropped = 0, unrest = 0 }: ChannellerState) => {
 		// (`byDay` is from when this was only done by day. It is now every hour but dawn and dusk.)
 		const byDay = tending > 0.5 && control <= 0.05;
 		// (As it comes in, `strength` is how far it is one of the nights without a moon.)
@@ -2743,7 +2746,8 @@ export function createChannellers(scene: THREE.Scene, camera: THREE.Camera, sea:
 		for (let seat = 0; seat < CHANNELLERS; seat++) {
 			// (When another takes the seat their restlessness comes on over a few seconds, not at once.)
 			const was = uniforms.uRestless.value.getComponent(seat);
-			const restless = restlessSet ? was + (1 - TEMPERS[memberAt(seat)]!.steady - was) * Math.min(1, delta / 3) : 1 - TEMPERS[memberAt(seat)]!.steady;
+			const wants = 1 - TEMPERS[memberAt(seat)]!.steady + 0.9 * unrest;
+			const restless = restlessSet ? was + (wants - was) * Math.min(1, delta / 3) : wants;
 			uniforms.uRestless.value.setComponent(seat, restless);
 			uniforms.uWanderX.value.setComponent(seat, uniforms.uWanderX.value.getComponent(seat) + delta * (0.14 + 0.2 * restless));
 			uniforms.uWanderY.value.setComponent(seat, uniforms.uWanderY.value.getComponent(seat) + delta * (0.11 + 0.16 * restless));

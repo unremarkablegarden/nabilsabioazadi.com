@@ -75,6 +75,8 @@ const tsunamiNow = ref(false);
 const freshNow = ref(false);
 // Ranat's storm (ranat.ts), while it lasts.
 const ranatNow = ref(false);
+// The tired ones running amok, and the strongest indulging them (channelled-storm.ts amokStorm), while it lasts.
+const amokNow = ref(false);
 // The alarm (alarm.ts), while it lasts.
 const alarmNow = ref(false);
 // The cyclone (cyclone.ts): what it is at, in words, while it lasts.
@@ -186,7 +188,7 @@ const liveFigures = computed(() => {
 
 watchEffect(() => {
 	shownAt.value = dateAtBoatHour(hour.value, pretendDate.value ?? new Date()).getTime();
-	readout.value = { place: placeLabel.value, time: timeLabel.value, waves: wavesLabel.value, wind: windLabel.value, weather: cycloneWords.value ? cycloneWords.value : alarmNow.value ? ALARM_WORDS : ranatNow.value ? RANAT_WORDS : tsunamiNow.value ? TSUNAMI_WORDS : freshNow.value ? FRESH_WORDS : channelled.value ? (jennaRaisedNow.value ? JENNA_WORDS : siuanRaisedNow.value ? SIUAN_WORDS : vesalRaisedNow.value ? VESAL_WORDS : fiveRaised.value && wrathRaised.value ? BOTH_WORDS : fiveRaised.value ? FIVE_WORDS : wrathRaised.value ? WRATH_WORDS : CHANNELLED_WORDS) : undefined, holding: anchorNow.value ? ANCHOR_WORDS : undefined, calling: callingNow.value, bow: bowNow.value ? BOW_WORDS : undefined, whales: channelled.value && fiveRaised.value ? whalesLine.value : undefined };
+	readout.value = { place: placeLabel.value, time: timeLabel.value, waves: wavesLabel.value, wind: windLabel.value, weather: cycloneWords.value ? cycloneWords.value : amokNow.value ? AMOK_WORDS : alarmNow.value ? ALARM_WORDS : ranatNow.value ? RANAT_WORDS : tsunamiNow.value ? TSUNAMI_WORDS : freshNow.value ? FRESH_WORDS : channelled.value ? (jennaRaisedNow.value ? JENNA_WORDS : siuanRaisedNow.value ? SIUAN_WORDS : vesalRaisedNow.value ? VESAL_WORDS : fiveRaised.value && wrathRaised.value ? BOTH_WORDS : fiveRaised.value ? FIVE_WORDS : wrathRaised.value ? WRATH_WORDS : CHANNELLED_WORDS) : undefined, holding: anchorNow.value ? ANCHOR_WORDS : undefined, calling: callingNow.value, bow: bowNow.value ? BOW_WORDS : undefined, whales: channelled.value && fiveRaised.value ? whalesLine.value : undefined };
 });
 
 onMounted(async () => {
@@ -727,6 +729,18 @@ onMounted(async () => {
 		const since = ranatSeconds();
 		return since === undefined ? 0 : ranatRaised(since);
 	};
+	// The tired ones (channelled-storm.ts amokStorm): "amok" in storm.json, each visitor seeing it begin AMOK_AFTER
+	// after they come; or ?amok for this visit from now, ?amok=105 just before the strongest's storm, ?amok=off
+	// without it. It gives way to the cyclone and the alarm.
+	const amokAsked = query.get("amok");
+	const amokSeconds = () => {
+		const here = (Date.now() - pageOpened) / 1000;
+		if (amokAsked === "off") return undefined;
+		if (amokAsked !== null) return (Number(amokAsked) || 0) + here;
+		if (cycloneSeconds() !== undefined || alarmSeconds() !== undefined) return undefined;
+		const byClock = amokSince(new Date());
+		return byClock === undefined ? undefined : Math.min(byClock, here - AMOK_AFTER);
+	};
 	// And how far their practice with the pounamu has taken it (ranatPractised).
 	const ranatPractice = () => {
 		const since = ranatSeconds();
@@ -821,6 +835,10 @@ onMounted(async () => {
 		if (cycloneWeather) return { ...relaxed(cycloneWeather, realNow), ...asPretended };
 		const alarmRaise = alarmUp();
 		if (alarmRaise > 0 && realNow) return { ...relaxed(alarmStorm(realNow, alarmRaise), realNow), ...asPretended };
+		// (The tired ones' sea and the strongest's storm: not halved, as it was asked for brutal.)
+		const amokAt = amokSeconds();
+		const amokWeather = amokAt !== undefined && realNow ? amokStorm(realNow, amokAt) : undefined;
+		if (amokWeather) return { ...amokWeather, ...asPretended };
 		const ranatRaise = ranatUp();
 		const ranatPractising = ranatPractice();
 		if ((ranatRaise > 0 || ranatPractising > 0) && realNow) return { ...relaxed(ranatStorm(realNow, ranatRaise, ranatCalled, ranatPractising), realNow), ...asPretended };
@@ -974,7 +992,8 @@ onMounted(async () => {
 	const embroideryTints = [new THREE.Color(), new THREE.Color(), new THREE.Color()];
 	await breathe();
 	// (Who stills it: the strongest alone, or linked with Manulani and the four mighty, Siuan leading the link.)
-	const stillBy = stillingBy(query.get("by"));
+	// (In the tired ones' storm everyone links to still it, Siuan leading.)
+	const stillBy = amokSeconds() !== undefined ? "mighty" : stillingBy(query.get("by"));
 	const stillStrength = STILLING_STRENGTH[stillBy];
 	const stilling = createStilling(scene, SCREEN_LAYER, stillStrength, stillBy === "mighty");
 	// The six's contest of strength (contest.ts), once they have healed the ocean; ?contest=60 to
@@ -1275,7 +1294,8 @@ onMounted(async () => {
 		const alarmGoing = alarmSeconds() !== undefined;
 		// (And all through the cyclone, whose bands come and go.)
 		const cycloneGoing = cycloneSeconds() !== undefined;
-		if (((raising !== undefined && changing) || swelling || gathering || ranatGoing || alarmGoing || cycloneGoing) && stormNow() === stormOn && measured) {
+		const amokGoing = amokSeconds() !== undefined;
+		if (((raising !== undefined && changing) || swelling || gathering || ranatGoing || alarmGoing || cycloneGoing || amokGoing) && stormNow() === stormOn && measured) {
 			pretend = pretendNow();
 			conditions.value = { ...measured, ...pretend };
 			return;
@@ -1296,6 +1316,15 @@ onMounted(async () => {
 	let lastPracticeTick = -1;
 	let lastAlarmTick = -1;
 	let lastCycloneTick = -1;
+	let lastAmokTick = -1;
+	// The boat thrown about in the tired ones' storm: its deck's roll and pitch, the shudder of a slam, the eye's
+	// own pitch under them, and the sea's rise and fall under the boat a frame ago.
+	let deckRoll = 0;
+	let deckPitch = 0;
+	let slam = 0;
+	let pitchBase: number | undefined;
+	let lastRise = 0;
+	let lastSurface: number | undefined;
 	await breathe();
 	const stars = createStars(scene, camera, PLACE, planetPositions, skyBreath.hole);
 	waveUniforms.weaveCentre.value.set(knotPosition.x, knotPosition.z);
@@ -1444,9 +1473,23 @@ onMounted(async () => {
 			lastCycloneTick = cycloneTick;
 			if (cycloneTick >= 0) followSwitch();
 		}
-		const droppedNow = Math.max(tsunamiBusyNow, freshBusyNow, ranatBusyNow, alarmBusyNow, cycloneBusyNow);
+		// The tired ones: their weaving slipping and let go by fits as they tire; their sea run amok, then the
+		// strongest's storm, its figures worked out again every two seconds so that the sets come and go; then all of
+		// them linked, stilling it (the stilling at the share they have reached).
+		const amokAt = calmMotion ? undefined : amokSeconds();
+		amokNow.value = amokAt !== undefined && amokAt >= 0 && amokAt <= AMOK_ENDS;
+		const amokTiredNow = amokAt === undefined || amokAt < 0 ? 0 : amokTired(amokAt);
+		const amokSlipping = amokTiredNow * (0.2 + 0.45 * Math.max(0, Math.sin(time * 0.9) * Math.sin(time * 0.37 + 1.3)));
+		const amokThrown = amokAt === undefined || amokAt < 0 ? 0 : Math.max(0.6 * amokRunning(amokAt), amokBrutal(amokAt)) * (amokAt > AMOK_ENDS ? 0 : 1);
+		const amokStill = amokAt === undefined || amokAt < 0 ? undefined : amokStilled(amokAt);
+		const amokTick = amokAt === undefined || amokAt < AMOK_AMOK || amokAt > AMOK_ENDS + 4 ? -1 : Math.floor(amokAt / 2);
+		if (amokTick !== lastAmokTick) {
+			lastAmokTick = amokTick;
+			if (amokTick >= 0) followSwitch();
+		}
+		const droppedNow = Math.max(tsunamiBusyNow, freshBusyNow, ranatBusyNow, alarmBusyNow, cycloneBusyNow, amokSlipping);
 		// (Nor is the sky opened while the strongest is stilling it.)
-		const stillingNow = stillingBegun(new Date(), stillAsked, pageOpened, stormAsked !== null);
+		const stillingNow = amokStill !== undefined ? { share: amokStill } : stillingBegun(new Date(), stillAsked, pageOpened, stormAsked !== null);
 		const stillingAny = stillingNow !== undefined;
 		// The storm is ceased (the owner, 21 October): as the stilling begins, the thirteen let go of
 		// raising it, Peta's weaves and the five's giving way over forty seconds, and the God's
@@ -1610,6 +1653,37 @@ onMounted(async () => {
 			camera.position.y += (cameraHeight + swell + heave - camera.position.y) * follow(0.05);
 		}
 		camera.rotation.z = sway * (0.06 * Math.sin(time * 0.33) + 0.025 * Math.sin(time * 0.83 + 0.7));
+		// In the tired ones' storm the boat is thrown about by the very waves under it: its deck rolls and pitches with
+		// the slope of the sea across its beam and along its length, more than the slope itself as a small boat does,
+		// and when it falls off a crest into the trough it slams and shudders. (None of it where motion is to be kept
+		// down.)
+		if (amokThrown > 0 && liveOnly && !calmMotion) {
+			const x = camera.position.x;
+			const z = camera.position.z;
+			const half = 5;
+			const aheadX = skyAhead.x;
+			const aheadZ = skyAhead.y;
+			const across = (seaSurfaceAt(waveUniforms, x - aheadZ * half, z + aheadX * half, time) - seaSurfaceAt(waveUniforms, x + aheadZ * half, z - aheadX * half, time)) / (2 * half);
+			const along = (seaSurfaceAt(waveUniforms, x + aheadX * half, z + aheadZ * half, time) - seaSurfaceAt(waveUniforms, x - aheadX * half, z - aheadZ * half, time)) / (2 * half);
+			deckRoll += (1.4 * Math.atan(across) - deckRoll) * Math.min(1, delta / 0.35);
+			deckPitch += (1.2 * Math.atan(along) - deckPitch) * Math.min(1, delta / 0.35);
+			// (A slam: the boat's fall stopped short in the trough.)
+			if (lastSurface !== undefined && delta > 0) {
+				const rise = (seaAtBoat - lastSurface) / delta;
+				const stopped = (rise - lastRise) / delta;
+				if (lastRise < -2 && stopped > 8) slam = Math.max(slam, Math.min(1, stopped / 16));
+				lastRise = rise;
+			}
+			lastSurface = seaAtBoat;
+			slam *= Math.exp(-delta / 0.35);
+			const shudder = slam * (0.035 * Math.sin(time * 31) + 0.02 * Math.sin(time * 47 + 1));
+			camera.rotation.z += amokThrown * (deckRoll + shudder);
+		} else {
+			deckRoll *= 0.9;
+			deckPitch *= 0.9;
+			slam = 0;
+			lastSurface = undefined;
+		}
 		// The speed rises at once with a quick movement and falls away slowly, so the slowing down
 		// at the end of a reach still counts as reaching.
 		if (delta > 0) {
@@ -1622,7 +1696,10 @@ onMounted(async () => {
 			aim.lerp(pointer, follow((1 - Math.exp(-delta / 0.08)) * wandering));
 		}
 		camera.rotation.y += (-lookAcross(aim.x) - camera.rotation.y) * 0.03;
-		camera.rotation.x += (-lookUp(aim.y) + pitch - camera.rotation.x) * 0.03;
+		// (The eye's own pitch eased as before; the deck's added on top, unhurried by it.)
+		pitchBase ??= camera.rotation.x;
+		pitchBase += (-lookUp(aim.y) + pitch - pitchBase) * 0.03;
+		camera.rotation.x = pitchBase + amokThrown * (deckPitch + slam * 0.025 * Math.sin(time * 37 + 2));
 
 		const jennaNow = calmMotion ? 0 : jennaUp();
 		// (They draw the bolts down in Jenna's storm, and in Ranat's while they practise.)
@@ -1776,6 +1853,7 @@ onMounted(async () => {
 			gain: (0.3 + 0.6 * daylight + 0.6 * nightfall * (1 - darkness)) / steadyExposure,
 			// (Everything dropped at once for the rogue's wave: let go, not left to linger.)
 			dropped: droppedNow,
+			unrest: amokTiredNow,
 		});
 		if (showControls.value && Math.floor(time) !== toldAt) {
 			toldAt = Math.floor(time);

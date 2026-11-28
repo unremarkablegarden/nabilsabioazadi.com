@@ -1421,3 +1421,39 @@ as fuck, dear Claude."
   cyclone, with them on, its own deck builds fully (26 walls, 40 towers, 60 band cells), but from inside a
   rain band the haze hides it entirely at twelve kilometres, as it would; between bands it has not been seen.
 
+## 45. The tired ones (29 November)
+
+The owner, after Pardis's storm was taken out ("The storms have completely lost their naturalism"): "The
+channellers are tired. Have them kind of run amok — small swells, large swells, and have the strongest channellers
+indulge them for a moment with brutal storms that actually brutalise the boat until everyone links again and calms
+the weather down." Built on the site's own sea, weather and stilling, with nothing new drawn but the boat's motion:
+channelled-storm.ts (amokStorm, its timeline and words), OceanBackground.vue (its clock, the boat), channellers.ts
+(their tiredness). storm.json "amok" (from null: off for everyone); ?amok, ?amok=105 just before the strongest's
+storm, ?amok=150 at the linking, ?amok=off.
+
+- **Tired** (from the start): their weaving slips and is let go by fits, unevenly (`dropped`, never more than two
+  thirds), and wanders more, as a tired hand's does (`unrest`, a new input to channellers.ts: each seat's restlessness
+  raised by up to 0.9 above her temper's; without it the weaving is exactly as before).
+- **Amok** (from 15 s): the sea as their tired hands let it run. The swell surges and eases on its own uneven beat
+  (two sines, 0.29 and 0.53 rad/s), between half and two and a half times the day's (2.2 m at the least), six metres
+  at most; a second swell crosses it from 65° round on another beat, out of step, up to four and a half metres; so the
+  sea comes in sets, small and large and confused, as crossing swells do. Its figures are worked out every two seconds
+  and eased in as all weather is (1.5 s), so the sets come and go smoothly. The wind as it is.
+- **Brutal** (from 110 s): the strongest indulge them, for a moment: 90 km/h gusting 130, heavy rain, thunder (CAPE
+  raised to 3000), the glass falling 14 hPa, cloud closed, visibility 2.5 km, a five-metre wind sea on four metres of
+  swell, as a storm of that wind raises in a short while; not halved (`relaxed` is not applied), since it was asked
+  for brutal, but within what real water does.
+- **The boat thrown about**: from the amok on, the deck rolls and pitches with the slope of the sea under it (sampled
+  five metres either side and fore and aft), a little more than the slope itself as a small boat does, and when its
+  fall off a crest is stopped short in the trough it slams and shudders for a third of a second. The eye's own pitch
+  is eased as before and the deck's added on top of it; none of it where motion is to be kept down. Seen: the horizon
+  heeled some fifteen degrees in the storm; the boat in the trough below a crest.
+- **Linked** (from 150 s): everyone links again, Siuan leading (the stilling is made "mighty" when the tired ones'
+  storm is on at load), and they still it back to the day as it is over eighty seconds: the site's own stilling,
+  driven at the share the tired ones' clock gives (`amokStilled`) instead of its hours, so that it takes a minute and a
+  half, not the half hour a mighty stilling of that much weather would. At 240 s it is over and the site follows the
+  real weather.
+- Seen in headless stills at 1280 by 720 by night (the amok, the storm heeling the view, the trough, the stilling's
+  edge breaking white on the horizon as the rain goes) and in the storm at 13:00; no errors. Not seen: in motion
+  (the sets, the roll, the slams), on a phone. The four extra soundings of the sea each frame cost nothing to speak of.
+

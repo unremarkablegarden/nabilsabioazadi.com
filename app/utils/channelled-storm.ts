@@ -1091,3 +1091,83 @@ export function stilledConditions(on: SeaConditions, real: SeaConditions, u: num
 	moved.waveTrend = u < 1 ? towards(on.waveTrend, real.waveTrend, swell) + rate((x) => leftOf(x, S.swell), on.swellHeight, real.swellHeight) : real.waveTrend;
 	return moved;
 }
+
+// The tired ones (the owner, 29 November 2026: "The channellers are tired. Have them kind of run amok — small swells,
+// large swells, and have the strongest channellers indulge them for a moment with brutal storms that actually
+// brutalise the boat until everyone links again and calms the weather down."). Its weather, part by part, out of the
+// day's own: never past what real water does (realistic beauty), and not halved (STORM_RELAX), since it was asked
+// for brutal. storm.json "amok": { "from": ISO time, "hours": 24 }, or ?amok (OceanBackground.vue).
+//   tired    from the start: the day as it is, their weaving slipping as they tire (OceanBackground.vue).
+//   amok     from 15 s: the sea as their tired hands let it run: the swell surging and easing on its own uneven
+//            beat, a second swell crossing it from another quarter on another, out of step, so that it comes in
+//            sets, small and large and confused; the swell at most six metres, the cross swell four and a half.
+//   brutal   from 110 s: the strongest indulge them, for a moment: a violent storm, 90 km/h gusting 130, heavy rain
+//            and thunder, a five-metre wind sea on four metres of swell (as a real storm of that wind raises in a
+//            short while), the glass falling; the boat thrown about by it (OceanBackground.vue).
+//   linked   from 150 s: everyone links again, Siuan leading, and they still it back to the day as it is over eighty
+//            seconds (the linked stilling, stilling.ts, at the share amokStilled gives).
+export const AMOK_AFTER = 6;
+export const AMOK_AMOK = 15;
+export const AMOK_BRUTAL = 110;
+export const AMOK_LINKED = 150;
+export const AMOK_STILL_TAKES = 80;
+export const AMOK_ENDS = AMOK_LINKED + AMOK_STILL_TAKES + 10;
+export const AMOK_WORDS = "The tired ones run amok, and the strongest indulge them";
+export function amokSince(now: Date) {
+	const amok = (stormSwitch as { amok?: { from: string | null; hours?: number } }).amok;
+	if (!amok?.from) return undefined;
+	const since = (now.getTime() - timeOf(amok.from)) / 1000;
+	return since >= 0 && since < (amok.hours ?? 24) * 3600 ? since : undefined;
+}
+const between = (x: number, from: number, to: number) => ease(clamp01((x - from) / (to - from)));
+// 0..1 how tired they are, their weaving slipping, until they link again.
+export const amokTired = (since: number) => between(since, 0, 8) * (1 - between(since, AMOK_LINKED - 2, AMOK_LINKED + 4));
+// 0..1 how far they run amok with the sea.
+export const amokRunning = (since: number) => between(since, AMOK_AMOK, AMOK_AMOK + 10) * (1 - between(since, AMOK_BRUTAL, AMOK_BRUTAL + 15));
+// 0..1 how far the strongest's storm is raised: quickly, and held until the stilling takes it down.
+export const amokBrutal = (since: number) => between(since, AMOK_BRUTAL, AMOK_BRUTAL + 12);
+// How far they have stilled it, linked (0..1); undefined before they link and after it is over.
+export const amokStilled = (since: number) => (since < AMOK_LINKED || since > AMOK_ENDS ? undefined : between(since, AMOK_LINKED, AMOK_LINKED + AMOK_STILL_TAKES));
+// A swell surging and easing on its own uneven beat (0..1).
+const surging = (t: number, a: number, b: number, c: number) => clamp01(0.5 + 0.5 * (0.6 * Math.sin(t * a) + 0.4 * Math.sin(t * b + c)));
+export function amokStorm(real: SeaConditions, since: number): Partial<SeaConditions> | undefined {
+	if (since < AMOK_AMOK || since > AMOK_ENDS) return undefined;
+	const run = amokRunning(since);
+	const brutal = amokBrutal(since);
+	const base = Math.max(real.swellHeight, 2.2);
+	const first = Math.min(6, base * (0.45 + 2.0 * surging(since, 0.29, 0.53, 1.1)));
+	const second = Math.min(4.5, base * (0.3 + 1.6 * surging(since, 0.37, 0.61, 2.7)));
+	const ran = (from: number, amok: number) => from + (amok - from) * run;
+	const to = (from: number, storm: number) => from + (storm - from) * brutal;
+	const swell = to(ran(real.swellHeight, first), Math.max(real.swellHeight, 4));
+	const cross = to(ran(real.secondSwellHeight, second), Math.max(real.secondSwellHeight, 1.2));
+	const wind = Math.max(real.windSpeed, 90);
+	const windSea = to(real.windWaveHeight, Math.max(real.windWaveHeight, 5));
+	return {
+		swellHeight: swell,
+		swellPeriod: to(ran(real.swellPeriod, 11.5), 12),
+		secondSwellHeight: cross,
+		secondSwellPeriod: to(ran(real.secondSwellPeriod, 8.5), 9),
+		secondSwellDirection: ran(real.secondSwellDirection, (real.swellDirection + 65) % 360),
+		windSpeed: to(real.windSpeed, wind),
+		windGusts: to(real.windGusts, Math.max(real.windGusts, 130)),
+		windTrend: to(real.windTrend, 25),
+		windWaveHeight: windSea,
+		windWavePeriod: to(real.windWavePeriod, 7.5),
+		windWaveDirection: real.windDirection,
+		waveHeight: Math.hypot(swell, cross, windSea),
+		waveTrend: to(ran(real.waveTrend, 1), 2),
+		pressure: to(real.pressure, real.pressure - 14),
+		pressureTrend: to(real.pressureTrend, -5),
+		cloudLow: to(real.cloudLow, 100),
+		cloudMid: to(real.cloudMid, 100),
+		cloudHigh: to(real.cloudHigh, Math.max(real.cloudHigh, 85)),
+		cloudCover: to(real.cloudCover, 100),
+		precipitation: to(real.precipitation, Math.max(real.precipitation, 18)),
+		cape: real.cape + (Math.max(real.cape, 3000) - real.cape) * brutal,
+		weatherCode: brutal > 0.4 ? 95 : real.weatherCode,
+		visibility: Math.exp(to(Math.log(Math.max(real.visibility, 1)), Math.log(Math.min(real.visibility, 2500)))),
+		humidity: to(real.humidity, Math.max(real.humidity, 97)),
+		airTemperature: to(real.airTemperature, real.airTemperature - 3),
+	};
+}
