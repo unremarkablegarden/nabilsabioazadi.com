@@ -8,7 +8,7 @@
 //   trine    the triangle in a circle (Neptune trine Moon)
 //   sky      the sky over the boat now: the horizon as a circle, the way the boat faces at the
 //            top, every star that is up, the planets as rings, the moon in its phase, the sun
-//   voyage   the navigator's plot: the track from Manawatāwhi to Hawaiʻi over the lines of
+//   voyage   the navigator's plot: the track from Manawatāwhi by Tongatapu to Hawaiʻi over the lines of
 //            latitude and longitude, the part sailed drawn solid, the boat where it is
 //   rose     a compass rose with the weather on it: where each swell and the wind come from,
 //            as long as they are high or strong
@@ -78,8 +78,8 @@ const onPlot = (latitude: number, longitude: number) => ({
 	y: 104 - (latitude + 6.5) * DEGREE,
 });
 const leg = (from: number, to: number) =>
-	Array.from({ length: 41 }, (_, i) => {
-		const at = boatAt(new Date(VOYAGE.leaves.getTime() + (from + ((to - from) * i) / 40) * (VOYAGE.arrives.getTime() - VOYAGE.leaves.getTime())));
+	Array.from({ length: 121 }, (_, i) => {
+		const at = boatAt(new Date(VOYAGE.leaves.getTime() + (from + ((to - from) * i) / 120) * (VOYAGE.arrives.getTime() - VOYAGE.leaves.getTime())));
 		const point = onPlot(at.latitude, at.longitude);
 		return `${point.x.toFixed(1)},${point.y.toFixed(1)}`;
 	}).join(" ");
@@ -143,6 +143,8 @@ const ticks = Array.from({ length: 36 }, (_, i) => {
 			<polyline :points="sailed" class="strong" />
 			<circle :cx="onPlot(VOYAGE.from.latitude, VOYAGE.from.longitude).x" :cy="onPlot(VOYAGE.from.latitude, VOYAGE.from.longitude).y" r="2.5" />
 			<circle :cx="onPlot(VOYAGE.to.latitude, VOYAGE.to.longitude).x" :cy="onPlot(VOYAGE.to.latitude, VOYAGE.to.longitude).y" r="2.5" />
+			<!-- Tongatapu, where the boat turned to for the whales and dolphins. -->
+			<circle :cx="onPlot(VOYAGE.by.latitude, VOYAGE.by.longitude).x" :cy="onPlot(VOYAGE.by.latitude, VOYAGE.by.longitude).y" r="1.6" />
 			<circle :cx="here.x" :cy="here.y" r="1.6" class="solid" />
 			<circle :cx="here.x" :cy="here.y" r="5" />
 		</template>

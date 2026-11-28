@@ -1,6 +1,6 @@
 // The ocean is the sea round a small boat on its way from Manawatāwhi (the Three Kings Islands,
-// about 55 km north-west of Te Rerenga Wairua, Cape Reinga) to Hawai'i, seen looking towards
-// Hawai'i, at the local time and in the conditions where the boat is right now.
+// about 55 km north-west of Te Rerenga Wairua, Cape Reinga) to Hawai'i, seen looking the way it
+// is heading, at the local time and in the conditions where the boat is right now.
 // (September's version stood at the Cape itself: -34.43, 172.68. October's first days stood at
 // Manawatāwhi, before the voyage was thought of; the file keeps that name.)
 
@@ -13,6 +13,16 @@ export const VOYAGE = {
 	to: { name: "Hawaiʻi", latitude: 21.31, longitude: -157.86 },
 	leaves: new Date("2026-10-10T12:00:00+13:00"),
 	arrives: new Date("2027-07-01T12:00:00-10:00"),
+	// The turn (the owner, 29 November 2026: "Where do you pivot to see whales or dolphins", then
+	// "Do it now"). Nothing placed a whale or dolphin near the boat that day: no tag was sending,
+	// and nobody had logged one within 1,300 km since mid-September. The nearest place where both
+	// have been seen at this time of year is Tongatapu, Tonga (on iNaturalist: a humpback off its
+	// western end on 6 November 2022, spinner dolphins there on 18 December 2022). So at half past
+	// five that morning, Aotearoa time, the boat leaves the straight way and makes for open water
+	// 11 km off Tongatapu's western end (1,467 m deep by GEBCO), and from there for Honolulu,
+	// still landing on 1 July. Until the turn it is exactly where it always was.
+	turns: new Date("2026-11-29T05:30:00+13:00"),
+	by: { name: "Tongatapu", latitude: -21.1, longitude: -175.45 },
 };
 
 const RADIANS = Math.PI / 180;
@@ -28,10 +38,10 @@ const END = onGlobe(VOYAGE.to);
 // The angle between the two ends as seen from the centre of the Earth.
 const WHOLE_WAY = Math.acos(START.reduce((sum, value, i) => sum + value * END[i]!, 0));
 
-// Where the boat is at a moment: its position, the compass bearing from there to Hawai'i (which
-// is the way the view always faces), how much of the voyage is done (0..1), and the kilometres
-// behind and ahead. Before it leaves it lies at Manawatāwhi; once arrived it stays.
-export function boatAt(date: Date) {
+// Where the boat was on the straight way from Manawatāwhi to Hawai'i, its only way until the turn:
+// its position, the compass bearing from there to Hawai'i, how much of the voyage's time is done
+// (0..1), and the kilometres behind and ahead. Before it leaves it lies at Manawatāwhi.
+function onTheStraightWay(date: Date) {
 	const done = Math.min(1, Math.max(0, (date.getTime() - VOYAGE.leaves.getTime()) / (VOYAGE.arrives.getTime() - VOYAGE.leaves.getTime())));
 	// A point part of the way along the great circle between the two ends.
 	const a = Math.sin((1 - done) * WHOLE_WAY) / Math.sin(WHOLE_WAY);
@@ -57,8 +67,76 @@ export function boatAt(date: Date) {
 	};
 }
 
-// The pace the pilgrimage keeps, in km/h: the whole way in the whole time. A little over one.
-export const PACE = (WHOLE_WAY * EARTH_RADIUS) / ((VOYAGE.arrives.getTime() - VOYAGE.leaves.getTime()) / 3_600_000);
+type Place = { latitude: number; longitude: number };
+const fromGlobe = ([x, y, z]: number[]): Place => ({ latitude: Math.asin(z!) / RADIANS, longitude: Math.atan2(y!, x!) / RADIANS });
+const angleBetween = (p: number[], q: number[]) => Math.acos(Math.min(1, p[0]! * q[0]! + p[1]! * q[1]! + p[2]! * q[2]!));
+// A point part of the way along the great circle from one place to another, `angle` apart.
+const partWay = (p: number[], q: number[], angle: number, part: number) => {
+	const a = Math.sin((1 - part) * angle) / Math.sin(angle);
+	const b = Math.sin(part * angle) / Math.sin(angle);
+	return p.map((value, i) => a * value + b * q[i]!);
+};
+// The compass bearing from one place towards another along the shortest way.
+function bearingFrom(from: Place, to: Place) {
+	const across = (to.longitude - from.longitude) * RADIANS;
+	const bearing = Math.atan2(
+		Math.sin(across) * Math.cos(to.latitude * RADIANS),
+		Math.cos(from.latitude * RADIANS) * Math.sin(to.latitude * RADIANS) - Math.sin(from.latitude * RADIANS) * Math.cos(to.latitude * RADIANS) * Math.cos(across),
+	);
+	return (bearing / RADIANS + 360) % 360;
+}
+
+// The way after the turn: from where the boat was then to the water off Tongatapu, then to Hawai'i,
+// at one speed that still lands it on 1 July.
+const TURN = onTheStraightWay(VOYAGE.turns);
+const TURN_POINT = onGlobe(TURN);
+const BY = onGlobe(VOYAGE.by);
+const TO_BY = angleBetween(TURN_POINT, BY);
+const BY_TO_END = angleBetween(BY, END);
+const AFTER_TURN = TO_BY + BY_TO_END;
+const TURN_TIME = VOYAGE.arrives.getTime() - VOYAGE.turns.getTime();
+// When the boat is off Tongatapu (about 23 December 2026).
+export const PASSES_BY = new Date(VOYAGE.turns.getTime() + (TO_BY / AFTER_TURN) * TURN_TIME);
+// The heading the boat comes in on off Tongatapu, and the one it lands at Honolulu with.
+const ARRIVING_BY = (bearingFrom(VOYAGE.by, fromGlobe(TURN_POINT)) + 180) % 360;
+const LANDING = (bearingFrom(VOYAGE.to, VOYAGE.by) + 180) % 360;
+// The view comes round to a new heading over twenty minutes, slowly, never at a jump.
+const TURNING = 20 * 60_000;
+function comingRound(from: number, to: number, since: number) {
+	if (since >= TURNING) return to;
+	const part = Math.max(0, since) / TURNING;
+	return (from + ((((to - from + 540) % 360) - 180) * part * part * (3 - 2 * part)) + 360) % 360;
+}
+
+// Where the boat is at a moment: its position, the compass bearing it is heading on (the way the
+// view faces), how much of the voyage's time is done (0..1), and the kilometres sailed and still
+// to sail. Before it leaves it lies at Manawatāwhi; once arrived it stays.
+export function boatAt(date: Date) {
+	const time = date.getTime();
+	if (time <= VOYAGE.turns.getTime()) return onTheStraightWay(date);
+	const done = Math.min(1, (time - VOYAGE.leaves.getTime()) / (VOYAGE.arrives.getTime() - VOYAGE.leaves.getTime()));
+	const sailed = Math.min(1, (time - VOYAGE.turns.getTime()) / TURN_TIME) * AFTER_TURN;
+	const first = sailed < TO_BY;
+	const place = fromGlobe(first ? partWay(TURN_POINT, BY, TO_BY, sailed / TO_BY) : partWay(BY, END, BY_TO_END, (sailed - TO_BY) / BY_TO_END));
+	const bearing =
+		done >= 1
+			? LANDING
+			: first
+				? comingRound(TURN.bearing, bearingFrom(place, VOYAGE.by), time - VOYAGE.turns.getTime())
+				: comingRound(ARRIVING_BY, bearingFrom(place, VOYAGE.to), time - PASSES_BY.getTime());
+	return {
+		...place,
+		bearing,
+		done,
+		gone: TURN.gone + sailed * EARTH_RADIUS,
+		left: (AFTER_TURN - sailed) * EARTH_RADIUS,
+	};
+}
+
+// The pace the pilgrimage keeps, in km/h: since the turn, the way still to go by Tongatapu in the
+// time still left. A little over one. (Before the turn it was a hair slower: the straight way in
+// the whole time.)
+export const PACE = (AFTER_TURN * EARTH_RADIUS) / (TURN_TIME / 3_600_000);
 
 // Where the boat is for the picture being drawn. The sun, moon, stars and planets are worked
 // out for this place and the view faces this bearing. `sailTo` moves it; nothing else does.
