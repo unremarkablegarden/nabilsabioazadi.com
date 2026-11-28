@@ -1428,7 +1428,7 @@ channellers are tired. Have them kind of run amok — small swells, large swells
 indulge them for a moment with brutal storms that actually brutalise the boat until everyone links again and calms
 the weather down." Built on the site's own sea, weather and stilling, with nothing new drawn but the boat's motion:
 channelled-storm.ts (amokStorm, its timeline and words), OceanBackground.vue (its clock, the boat), channellers.ts
-(their tiredness). storm.json "amok" (from null: off for everyone); ?amok, ?amok=105 just before the strongest's
+(their tiredness). storm.json "amok" (switched on for everyone for a day from 04:47 on 29 November, NZDT, at the owner's word: "Yes, switch it on"); ?amok, ?amok=105 just before the strongest's
 storm, ?amok=150 at the linking, ?amok=off.
 
 - **Tired** (from the start): their weaving slips and is let go by fits, unevenly (`dropped`, never more than two
