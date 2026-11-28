@@ -48,7 +48,7 @@
 //     towards the sea.
 import * as THREE from "three";
 import { calmingWork } from "./channelled-storm";
-import { pixelRatio, ribbonShaderChunk, stripIndices, tameShaderChunk, unplaced, WEAVE_RELAX, WEAVE_RENDER_ORDER } from "./weave";
+import { lateAttribute, pixelRatio, ribbonShaderChunk, stripIndices, tameShaderChunk, unplaced, WEAVE_RELAX, WEAVE_RENDER_ORDER } from "./weave";
 
 const SEA_ROWS = 70;
 const SEA_SLOTS = 90;
@@ -431,31 +431,45 @@ void main() {
 `;
 
 // count lines of segments each; cell(i) gives each line's two numbers.
+// (Each line's two numbers and its seeds are drawn here, as they always were, in the same order;
+// the arrays are laid out from them only when the lines are first drawn, lateAttribute in weave.ts.)
 export function lines(count: number, segments: number, cell: (i: number) => [number, number]) {
 	const vertices = count * (segments + 1) * 2;
-	const along = new Float32Array(vertices);
-	const side = new Float32Array(vertices);
-	const cells = new Float32Array(vertices * 2);
-	const seeds = new Float32Array(vertices * 4);
+	const lineCells = new Float32Array(count * 2);
+	const lineSeeds = new Float32Array(count * 4);
 	for (let line = 0; line < count; line++) {
-		const own = [Math.random(), Math.random(), Math.random(), Math.random()];
-		const [a, b] = cell(line);
-		for (let i = 0; i <= segments; i++) {
-			for (let edge = 0; edge < 2; edge++) {
-				const v = (line * (segments + 1) + i) * 2 + edge;
-				along[v] = i / segments;
-				side[v] = edge ? 1 : -1;
-				cells[v * 2] = a;
-				cells[v * 2 + 1] = b;
-				seeds.set(own, v * 4);
+		lineSeeds.set([Math.random(), Math.random(), Math.random(), Math.random()], line * 4);
+		lineCells.set(cell(line), line * 2);
+	}
+	let made: { along: Float32Array; side: Float32Array; cells: Float32Array; seeds: Float32Array } | undefined;
+	const make = () => {
+		if (made) return made;
+		const along = new Float32Array(vertices);
+		const side = new Float32Array(vertices);
+		const cells = new Float32Array(vertices * 2);
+		const seeds = new Float32Array(vertices * 4);
+		for (let line = 0; line < count; line++) {
+			const own = lineSeeds.subarray(line * 4, line * 4 + 4);
+			const a = lineCells[line * 2]!;
+			const b = lineCells[line * 2 + 1]!;
+			for (let i = 0; i <= segments; i++) {
+				for (let edge = 0; edge < 2; edge++) {
+					const v = (line * (segments + 1) + i) * 2 + edge;
+					along[v] = i / segments;
+					side[v] = edge ? 1 : -1;
+					cells[v * 2] = a;
+					cells[v * 2 + 1] = b;
+					seeds.set(own, v * 4);
+				}
 			}
 		}
-	}
+		return (made = { along, side, cells, seeds });
+	};
 	const geometry = unplaced(new THREE.BufferGeometry());
-	geometry.setAttribute("aT", new THREE.BufferAttribute(along, 1));
-	geometry.setAttribute("aSide", new THREE.BufferAttribute(side, 1));
-	geometry.setAttribute("aCell", new THREE.BufferAttribute(cells, 2));
-	geometry.setAttribute("aSeed", new THREE.BufferAttribute(seeds, 4));
+	geometry.setAttribute("aT", lateAttribute(vertices, 1, () => make().along));
+	geometry.setAttribute("aSide", lateAttribute(vertices, 1, () => make().side));
+	geometry.setAttribute("aCell", lateAttribute(vertices, 2, () => make().cells));
+	geometry.setAttribute("aSeed", lateAttribute(vertices, 4, () => make().seeds));
 	geometry.setIndex(stripIndices(count, segments));
 	return geometry;
 }

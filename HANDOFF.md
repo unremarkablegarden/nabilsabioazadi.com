@@ -36,8 +36,14 @@ see it, and the one the owner singled out on 12 October.
   the volume clouds are out of the site (`clouds.ts`, the worker and three-openvdb are only in 73ba99a; the cloud
   base the cyclone's rope needs is in `cloud-base.ts`), and the 9 November stones are off unless `?stones=on`
   (every weave's threads are made by strength when the page opens, so they added some 118 MB to every visitor's
-  memory). The page already holds about 900 MB of thread buffers at load, most for weaves that are not running:
-  the likeliest thing to strain a phone. What exactly broke the browsers was not reproduced.
+  memory). What exactly broke the browsers was not reproduced.
+- **Threads made when first drawn (14 November).** Every weave made all its threads' buffers on loading, out or
+  not: about 1 GB of memory, most of it for weaves whose day had passed. Now `lines()` and `lateStrips()`
+  (weave.ts) give three.js attributes whose numbers are only made when it first sends them to the graphics
+  card (`lateAttribute`), and `ribbonPaths()` copies them only then; each line's own numbers and seeds are
+  still drawn on loading, in the same order, so the threads are the same numbers as before (checked byte for
+  byte). A new weave's threads should be made with `lines()` or `lateStrips()`, and nothing should read their
+  arrays before they are drawn.
 - **Clouds as volumes (10 November, the owner's; off for some hours on 14 November and rebuilt, below: "make something up that uses this library that
   is even better, that better reflects our visual standards and need to obey meteo data", of
   mjurczyk's three-openvdb):** `clouds.ts` and `workers/cloud-shapes.worker.ts`. The cloud base is

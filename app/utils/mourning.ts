@@ -22,7 +22,7 @@
 // others mourn. Nothing in rows, every line one curve; colour tamed to the background's.
 import * as THREE from "three";
 import { GIANT_WAVES } from "./gerstner-waves";
-import { pixelRatio, ribbonShaderChunk, stripIndices, tameShaderChunk, unplaced, WEAVE_RELAX, WEAVE_RENDER_ORDER } from "./weave";
+import { lateStrips, pixelRatio, ribbonShaderChunk, tameShaderChunk, WEAVE_RELAX, WEAVE_RENDER_ORDER } from "./weave";
 
 const TRAINS = 32;
 const FIBRES = 40;
@@ -250,29 +250,19 @@ export interface MourningFrame {
 
 export function createMourning(scene: THREE.Scene, layer: number) {
 	const count = SLOTS.length * FIBRES;
-	const vertices = count * (SEGMENTS + 1) * 2;
-	const along = new Float32Array(vertices);
-	const side = new Float32Array(vertices);
-	const who = new Float32Array(vertices);
-	const seeds = new Float32Array(vertices * 4);
+	const who = new Float32Array(count);
+	const seeds = new Float32Array(count * 4);
 	for (let line = 0; line < count; line++) {
-		const own = [Math.random(), Math.random(), Math.random(), Math.random()];
-		for (let i = 0; i <= SEGMENTS; i++) {
-			for (let edge = 0; edge < 2; edge++) {
-				const v = (line * (SEGMENTS + 1) + i) * 2 + edge;
-				along[v] = i / SEGMENTS;
-				side[v] = edge ? 1 : -1;
-				who[v] = line % SLOTS.length;
-				seeds.set(own, v * 4);
-			}
-		}
+		seeds.set([Math.random(), Math.random(), Math.random(), Math.random()], line * 4);
+		who[line] = line % SLOTS.length;
 	}
-	const geometry = unplaced(new THREE.BufferGeometry());
-	geometry.setAttribute("aT", new THREE.BufferAttribute(along, 1));
-	geometry.setAttribute("aSide", new THREE.BufferAttribute(side, 1));
-	geometry.setAttribute("aWho", new THREE.BufferAttribute(who, 1));
-	geometry.setAttribute("aSeed", new THREE.BufferAttribute(seeds, 4));
-	geometry.setIndex(stripIndices(count, SEGMENTS));
+	// (Laid out when first drawn, lateStrips.)
+	const geometry = lateStrips(count, SEGMENTS, [
+		["aT", "along"],
+		["aSide", "side"],
+		["aWho", { size: 1, perStrip: who }],
+		["aSeed", { size: 4, perStrip: seeds }],
+	]);
 	const uniforms = {
 		uTime: { value: 0 },
 		uBoat: { value: new THREE.Vector3() },

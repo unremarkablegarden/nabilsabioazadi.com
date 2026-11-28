@@ -298,25 +298,89 @@ void main() {
 }
 `;
 
+// A buffer attribute whose numbers are only made when they are first read: `count` items of
+// `itemSize`, made by `make`. three.js reads them only to send them to the graphics card, the
+// first time what holds them is drawn (building its shader beforehand only asks which attributes
+// it has), so the threads of a weave that does not come out in a visit take no memory at all,
+// here or on the card. The page made every weave's threads on loading, out or not: some 900 MB,
+// most of it for weaves whose day had passed (measured 14 November 2026). Once made they are the
+// same numbers, made the same way, as before; only when has changed. Anything that reads them
+// sooner simply has them made then.
+export function lateAttribute(count: number, itemSize: number, make: () => THREE.TypedArray) {
+	const attribute = new THREE.BufferAttribute(new Float32Array(0), itemSize);
+	let array: THREE.TypedArray | undefined;
+	Object.defineProperty(attribute, "array", {
+		get: () => (array ??= make()),
+		set: (value: THREE.TypedArray) => {
+			array = value;
+		},
+		enumerable: true,
+		configurable: true,
+	});
+	attribute.count = count;
+	return attribute;
+}
+
 // One ribbon strip per polyline: two vertices per point, joined into triangles.
 // (Written straight into the array the graphics card is given: a list grown a number at a time
-// held millions of them at once, slowly, on loading.)
+// held millions of them at once, slowly, on loading. Made when first drawn, lateAttribute.)
 export function stripIndices(strips: number, segments: number) {
 	const vertices = strips * (segments + 1) * 2;
-	const indices = vertices > 65535 ? new Uint32Array(strips * segments * 6) : new Uint16Array(strips * segments * 6);
-	let n = 0;
-	for (let strip = 0; strip < strips; strip++) {
-		for (let i = 0; i < segments; i++) {
-			const a = (strip * (segments + 1) + i) * 2;
-			indices[n++] = a;
-			indices[n++] = a + 1;
-			indices[n++] = a + 2;
-			indices[n++] = a + 1;
-			indices[n++] = a + 3;
-			indices[n++] = a + 2;
+	return lateAttribute(strips * segments * 6, 1, () => {
+		const indices = vertices > 65535 ? new Uint32Array(strips * segments * 6) : new Uint16Array(strips * segments * 6);
+		let n = 0;
+		for (let strip = 0; strip < strips; strip++) {
+			for (let i = 0; i < segments; i++) {
+				const a = (strip * (segments + 1) + i) * 2;
+				indices[n++] = a;
+				indices[n++] = a + 1;
+				indices[n++] = a + 2;
+				indices[n++] = a + 1;
+				indices[n++] = a + 3;
+				indices[n++] = a + 2;
+			}
+		}
+		return indices;
+	});
+}
+
+// Strips of `segments` segments each, as ribbons are drawn (two vertices to a point): `aT` how far
+// along, `aSide` which edge, and each strip's own numbers (`perStrip`: itemSize numbers for each
+// strip, given now) repeated along it, all laid out only when first drawn (lateAttribute). The
+// attributes in the order given.
+export function lateStrips(strips: number, segments: number, attributes: [string, "along" | "side" | { size: number; perStrip: Float32Array }][]) {
+	const points = (segments + 1) * 2;
+	const vertices = strips * points;
+	const geometry = unplaced(new THREE.BufferGeometry());
+	for (const [name, what] of attributes) {
+		if (what === "along" || what === "side")
+			geometry.setAttribute(
+				name,
+				lateAttribute(vertices, 1, () => {
+					const values = new Float32Array(vertices);
+					for (let strip = 0; strip < strips; strip++)
+						for (let i = 0; i <= segments; i++)
+							for (let edge = 0; edge < 2; edge++) values[(strip * (segments + 1) + i) * 2 + edge] = what === "along" ? i / segments : edge ? 1 : -1;
+					return values;
+				}),
+			);
+		else {
+			const { size, perStrip } = what;
+			geometry.setAttribute(
+				name,
+				lateAttribute(vertices, size, () => {
+					const values = new Float32Array(vertices * size);
+					for (let strip = 0; strip < strips; strip++) {
+						const own = perStrip.subarray(strip * size, strip * size + size);
+						for (let v = strip * points; v < (strip + 1) * points; v++) values.set(own, v * size);
+					}
+					return values;
+				}),
+			);
 		}
 	}
-	return new THREE.BufferAttribute(indices, 1);
+	geometry.setIndex(stripIndices(strips, segments));
+	return geometry;
 }
 
 // Ribbons whose shaders work out where every point is need no positions of their own, and are

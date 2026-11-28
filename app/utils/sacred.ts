@@ -66,7 +66,7 @@
 //     farewell dinner.
 import * as THREE from "three";
 import type { SeaConditions } from "./manawatawhi";
-import { pixelRatio, ribbonShaderChunk, stripIndices, tameShaderChunk, unplaced, WEAVE_RELAX, WEAVE_RENDER_ORDER } from "./weave";
+import { lateStrips, pixelRatio, ribbonShaderChunk, tameShaderChunk, WEAVE_RELAX, WEAVE_RENDER_ORDER } from "./weave";
 
 // The weather once the storm's energy has been drawn in: a light air, a smooth sea, no rain, a
 // clear sky with a little high cloud, the pressure steady. (The periods and directions are left
@@ -535,31 +535,19 @@ void main() {
 
 // Strip geometry for `count` filaments of `segments` each, each with its own seed and `who`.
 function filaments(count: number, segments: number, who: (i: number) => number) {
-	const vertices = count * (segments + 1) * 2;
-	const along = new Float32Array(vertices);
-	const side = new Float32Array(vertices);
-	const seed = new Float32Array(vertices * 4);
-	const whose = new Float32Array(vertices);
+	const seed = new Float32Array(count * 4);
+	const whose = new Float32Array(count);
 	for (let strip = 0; strip < count; strip++) {
-		const own = [Math.random(), Math.random(), Math.random(), Math.random()];
-		const w = who(strip);
-		for (let i = 0; i <= segments; i++) {
-			for (let edge = 0; edge < 2; edge++) {
-				const v = (strip * (segments + 1) + i) * 2 + edge;
-				along[v] = i / segments;
-				side[v] = edge ? 1 : -1;
-				seed.set(own, v * 4);
-				whose[v] = w;
-			}
-		}
+		seed.set([Math.random(), Math.random(), Math.random(), Math.random()], strip * 4);
+		whose[strip] = who(strip);
 	}
-	const geometry = unplaced(new THREE.BufferGeometry());
-	geometry.setAttribute("aT", new THREE.BufferAttribute(along, 1));
-	geometry.setAttribute("aSide", new THREE.BufferAttribute(side, 1));
-	geometry.setAttribute("aSeed", new THREE.BufferAttribute(seed, 4));
-	geometry.setAttribute("aWho", new THREE.BufferAttribute(whose, 1));
-	geometry.setIndex(stripIndices(count, segments));
-	return geometry;
+	// (Laid out when first drawn, lateStrips.)
+	return lateStrips(count, segments, [
+		["aT", "along"],
+		["aSide", "side"],
+		["aSeed", { size: 4, perStrip: seed }],
+		["aWho", { size: 1, perStrip: whose }],
+	]);
 }
 
 function waveGeometry(across: number, up: number) {

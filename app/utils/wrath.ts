@@ -70,7 +70,7 @@
 import * as THREE from "three";
 import type { GodsBreath } from "./channelled-storm";
 import { giveMinds, mindChunk, SIX_STRONGER, TER_ANGREAL, type Minds } from "./psyche";
-import { pixelRatio, ribbonShaderChunk, stripIndices, tameShaderChunk, unplaced, WEAVE_RELAX, WEAVE_RENDER_ORDER } from "./weave";
+import { lateStrips, pixelRatio, ribbonShaderChunk, tameShaderChunk, WEAVE_RELAX, WEAVE_RENDER_ORDER } from "./weave";
 
 const SEGMENTS = 120;
 // Filaments to a measure; the four mighty carry 2.5 measures, the strongest about 4.9 (as MIGHT in
@@ -390,33 +390,22 @@ export interface WrathFrame {
 
 // The lines of one mesh: [who, ancestor line (-1 for her own rope)] for each.
 function wrathLines(lines: [number, number][]) {
-	const vertices = lines.length * (SEGMENTS + 1) * 2;
-	const along = new Float32Array(vertices);
-	const side = new Float32Array(vertices);
-	const who = new Float32Array(vertices);
-	const line_ = new Float32Array(vertices);
-	const seeds = new Float32Array(vertices * 4);
+	const who = new Float32Array(lines.length);
+	const line_ = new Float32Array(lines.length);
+	const seeds = new Float32Array(lines.length * 4);
 	lines.forEach(([one, ancestorLine], l) => {
-		const own = [Math.random(), Math.random(), Math.random(), Math.random()];
-		for (let i = 0; i <= SEGMENTS; i++) {
-			for (let edge = 0; edge < 2; edge++) {
-				const v = (l * (SEGMENTS + 1) + i) * 2 + edge;
-				along[v] = i / SEGMENTS;
-				side[v] = edge ? 1 : -1;
-				who[v] = one;
-				line_[v] = ancestorLine;
-				seeds.set(own, v * 4);
-			}
-		}
+		seeds.set([Math.random(), Math.random(), Math.random(), Math.random()], l * 4);
+		who[l] = one;
+		line_[l] = ancestorLine;
 	});
-	const geometry = unplaced(new THREE.BufferGeometry());
-	geometry.setAttribute("aT", new THREE.BufferAttribute(along, 1));
-	geometry.setAttribute("aSide", new THREE.BufferAttribute(side, 1));
-	geometry.setAttribute("aWho", new THREE.BufferAttribute(who, 1));
-	geometry.setAttribute("aLine", new THREE.BufferAttribute(line_, 1));
-	geometry.setAttribute("aSeed", new THREE.BufferAttribute(seeds, 4));
-	geometry.setIndex(stripIndices(lines.length, SEGMENTS));
-	return geometry;
+	// (Laid out when first drawn, lateStrips.)
+	return lateStrips(lines.length, SEGMENTS, [
+		["aT", "along"],
+		["aSide", "side"],
+		["aWho", { size: 1, perStrip: who }],
+		["aLine", { size: 1, perStrip: line_ }],
+		["aSeed", { size: 4, perStrip: seeds }],
+	]);
 }
 
 export function createWrath(scene: THREE.Scene, layer: number) {

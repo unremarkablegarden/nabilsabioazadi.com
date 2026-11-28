@@ -12,7 +12,7 @@
 // values, kept exactly (32-bit floats, read texel for texel). ?ribbons=each works every vertex
 // out for itself as before, for comparing.
 import * as THREE from "three";
-import { ribbonShaderChunk } from "./weave";
+import { lateAttribute, ribbonShaderChunk } from "./weave";
 
 // Each point is worked out by itself unless the address asks for the old way.
 export const pathsShared = () => typeof location === "undefined" || new URLSearchParams(location.search).get("ribbons") !== "each";
@@ -76,13 +76,19 @@ export function ribbonPaths(ribbon: THREE.BufferGeometry, width: number, vertexS
 	const outputs = 2 + layout.pack.length;
 	// One point for each pair: the first edge's values, which are the second's too (all but aSide).
 	const geometry = new THREE.BufferGeometry();
+	// (Copied when first drawn, as the ribbon's own are made, lateAttribute.)
 	for (const [name, attribute] of Object.entries(ribbon.attributes)) {
 		if (name === "aSide") continue;
 		const size = attribute.itemSize;
-		const from = attribute.array as Float32Array;
-		const to = new Float32Array(points * size);
-		for (let i = 0; i < points; i++) to.set(from.subarray(2 * i * size, 2 * i * size + size), i * size);
-		geometry.setAttribute(name, new THREE.BufferAttribute(to, size));
+		geometry.setAttribute(
+			name,
+			lateAttribute(points, size, () => {
+				const from = attribute.array as Float32Array;
+				const to = new Float32Array(points * size);
+				for (let i = 0; i < points; i++) to.set(from.subarray(2 * i * size, 2 * i * size + size), i * size);
+				return to;
+			}),
+		);
 	}
 	geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 0);
 	// (With no "position" among them, three.js cannot count the points for itself.)
