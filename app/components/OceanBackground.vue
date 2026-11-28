@@ -77,6 +77,8 @@ const freshNow = ref(false);
 const ranatNow = ref(false);
 // The tired ones running amok, and the strongest indulging them (channelled-storm.ts amokStorm), while it lasts.
 const amokNow = ref(false);
+// The Storm for Pardis (storm-for-pardis.ts), while its week lasts: the menu's weather row is dedicated to it.
+const forPardisNow = ref(false);
 // The alarm (alarm.ts), while it lasts.
 const alarmNow = ref(false);
 // The cyclone (cyclone.ts): what it is at, in words, while it lasts.
@@ -188,7 +190,7 @@ const liveFigures = computed(() => {
 
 watchEffect(() => {
 	shownAt.value = dateAtBoatHour(hour.value, pretendDate.value ?? new Date()).getTime();
-	readout.value = { place: placeLabel.value, time: timeLabel.value, waves: wavesLabel.value, wind: windLabel.value, weather: cycloneWords.value ? cycloneWords.value : amokNow.value ? AMOK_WORDS : alarmNow.value ? ALARM_WORDS : ranatNow.value ? RANAT_WORDS : tsunamiNow.value ? TSUNAMI_WORDS : freshNow.value ? FRESH_WORDS : channelled.value ? (jennaRaisedNow.value ? JENNA_WORDS : siuanRaisedNow.value ? SIUAN_WORDS : vesalRaisedNow.value ? VESAL_WORDS : fiveRaised.value && wrathRaised.value ? BOTH_WORDS : fiveRaised.value ? FIVE_WORDS : wrathRaised.value ? WRATH_WORDS : CHANNELLED_WORDS) : undefined, holding: anchorNow.value ? ANCHOR_WORDS : undefined, calling: callingNow.value, bow: bowNow.value ? BOW_WORDS : undefined, whales: channelled.value && fiveRaised.value ? whalesLine.value : undefined };
+	readout.value = { place: placeLabel.value, time: timeLabel.value, waves: wavesLabel.value, wind: windLabel.value, weather: forPardisNow.value ? FOR_PARDIS_WORDS : cycloneWords.value ? cycloneWords.value : amokNow.value ? AMOK_WORDS : alarmNow.value ? ALARM_WORDS : ranatNow.value ? RANAT_WORDS : tsunamiNow.value ? TSUNAMI_WORDS : freshNow.value ? FRESH_WORDS : channelled.value ? (jennaRaisedNow.value ? JENNA_WORDS : siuanRaisedNow.value ? SIUAN_WORDS : vesalRaisedNow.value ? VESAL_WORDS : fiveRaised.value && wrathRaised.value ? BOTH_WORDS : fiveRaised.value ? FIVE_WORDS : wrathRaised.value ? WRATH_WORDS : CHANNELLED_WORDS) : undefined, holding: anchorNow.value ? ANCHOR_WORDS : undefined, calling: callingNow.value, bow: bowNow.value ? BOW_WORDS : undefined, whales: channelled.value && fiveRaised.value ? whalesLine.value : undefined };
 });
 
 onMounted(async () => {
@@ -708,11 +710,34 @@ onMounted(async () => {
 	// The cyclone (cyclone.ts, cycloneStorm): "cyclone" in storm.json, everyone ceasing for it for each visitor
 	// CYCLONE_AFTER after they come; or ?cyclone for this visit from now, ?cyclone=150 two and a half minutes
 	// in, ?cyclone=off without it. While it is on, the alarm, Ranat's storm and the freshening give way to it.
+	// The Storm for Pardis (storm-for-pardis.ts): "forPardis" in storm.json, a week of the channellers fighting over
+	// how to weave, the same episode for everyone at the same moment; or ?fight for this visit from now, ?fight=3600
+	// an hour in, ?fight=mirror (fight, lull, amok, cyclone, still) at the first of that kind, ?fight=mirror:600 ten
+	// minutes into it, ?fight=off without it. While it lasts the cyclone and the tired ones come only as its episodes.
+	const weekAsked = query.get("fight");
+	const weekCalendarNow = weekCalendar(forPardisSeed(), forPardisDays());
+	const weekOffset = (() => {
+		if (weekAsked === null || weekAsked === "off") return 0;
+		const [kind, secs] = weekAsked.split(":");
+		if ((EPISODES as string[]).includes(kind ?? "")) return (firstOf(weekCalendarNow, kind as (typeof EPISODES)[number]) ?? 0) + (Number(secs) || 0);
+		return Number(weekAsked) || 0;
+	})();
+	const weekSeconds = () => {
+		if (weekAsked === "off") return undefined;
+		if (weekAsked !== null) return weekOffset + (Date.now() - pageOpened) / 1000;
+		return forPardisSince(new Date());
+	};
+	const episodeNow = () => {
+		const since = weekSeconds();
+		return since === undefined ? undefined : episodeAt(weekCalendarNow, since);
+	};
 	const cycloneAsked = query.get("cyclone");
 	const cycloneSeconds = () => {
 		const here = (Date.now() - pageOpened) / 1000;
 		if (cycloneAsked === "off") return undefined;
 		if (cycloneAsked !== null) return (Number(cycloneAsked) || 0) + here;
+		const episode = episodeNow();
+		if (episode) return episode.kind === "cyclone" ? episode.since : undefined;
 		const byClock = cycloneSince(new Date());
 		return byClock === undefined ? undefined : Math.min(byClock, here - CYCLONE_AFTER);
 	};
@@ -737,6 +762,8 @@ onMounted(async () => {
 		const here = (Date.now() - pageOpened) / 1000;
 		if (amokAsked === "off") return undefined;
 		if (amokAsked !== null) return (Number(amokAsked) || 0) + here;
+		const episode = episodeNow();
+		if (episode) return episode.kind === "amok" ? episode.since : undefined;
 		if (cycloneSeconds() !== undefined || alarmSeconds() !== undefined) return undefined;
 		const byClock = amokSince(new Date());
 		return byClock === undefined ? undefined : Math.min(byClock, here - AMOK_AFTER);
@@ -830,6 +857,16 @@ onMounted(async () => {
 	const pretendNow = () => {
 		// (Until the day's figures are known there is nothing yet to raise.)
 		if (vesalSeconds() !== undefined && !realNow) return asPretended;
+		// (The Storm for Pardis's own episodes first: the fights, the lulls, the mirror work, and the stilling after the
+		// cyclone, its weather held as it was; its cyclone and its tired ones come through their own below.)
+		const episode = episodeNow();
+		if (episode && realNow) {
+			if (episode.kind === "fight") return { ...fightWeather(realNow, episode), ...asPretended };
+			if (episode.kind === "lull") return { ...lullWeather(realNow, episode), ...asPretended };
+			if (episode.kind === "mirror") return { ...mirrorWeather(realNow, episode), ...asPretended };
+			if (episode.kind === "still" && episode.before === "cyclone")
+				return { ...relaxed(cycloneStorm(realNow, 1, 1, cycloneBandAt(episode.beforeLength ?? 0), (PLACE.bearing + CYCLONE_BEARING + 360) % 360, PLACE.latitude < 0), realNow), ...asPretended };
+		}
 		// (The cyclone's before any other, then the alarm's storm, then Ranat's.)
 		const cycloneWeather = cycloneFigures();
 		if (cycloneWeather) return { ...relaxed(cycloneWeather, realNow), ...asPretended };
@@ -993,9 +1030,11 @@ onMounted(async () => {
 	await breathe();
 	// (Who stills it: the strongest alone, or linked with Manulani and the four mighty, Siuan leading the link.)
 	// (In the tired ones' storm everyone links to still it, Siuan leading.)
-	const stillBy = amokSeconds() !== undefined ? "mighty" : stillingBy(query.get("by"));
+	const stillBy = amokSeconds() !== undefined || weekSeconds() !== undefined ? "mighty" : stillingBy(query.get("by"));
 	const stillStrength = STILLING_STRENGTH[stillBy];
 	const stilling = createStilling(scene, SCREEN_LAYER, stillStrength, stillBy === "mighty");
+	// The mirror work of the elements (mirror.ts), for the Storm for Pardis.
+	const mirror = createMirror(scene, SCREEN_LAYER);
 	// The six's contest of strength (contest.ts), once they have healed the ocean; ?contest=60 to
 	// look a minute into it at any time. In the console __contest() tells the bouts.
 	const contest = createContest(scene, SCREEN_LAYER);
@@ -1294,7 +1333,7 @@ onMounted(async () => {
 		const alarmGoing = alarmSeconds() !== undefined;
 		// (And all through the cyclone, whose bands come and go.)
 		const cycloneGoing = cycloneSeconds() !== undefined;
-		const amokGoing = amokSeconds() !== undefined;
+		const amokGoing = amokSeconds() !== undefined || episodeNow() !== undefined;
 		if (((raising !== undefined && changing) || swelling || gathering || ranatGoing || alarmGoing || cycloneGoing || amokGoing) && stormNow() === stormOn && measured) {
 			pretend = pretendNow();
 			conditions.value = { ...measured, ...pretend };
@@ -1317,6 +1356,7 @@ onMounted(async () => {
 	let lastAlarmTick = -1;
 	let lastCycloneTick = -1;
 	let lastAmokTick = -1;
+	let lastWeekTick = -1;
 	// The boat thrown about in the tired ones' storm: its deck's roll and pitch, the shudder of a slam, the eye's
 	// own pitch under them, and the sea's rise and fall under the boat a frame ago.
 	let deckRoll = 0;
@@ -1487,9 +1527,23 @@ onMounted(async () => {
 			lastAmokTick = amokTick;
 			if (amokTick >= 0) followSwitch();
 		}
-		const droppedNow = Math.max(tsunamiBusyNow, freshBusyNow, ranatBusyNow, alarmBusyNow, cycloneBusyNow, amokSlipping);
+		// The Storm for Pardis: the episode now; its figures worked out again every three seconds while they fight, every
+		// two while they still the cyclone, every ten otherwise, and at once as each episode begins. Fighting, their
+		// weaving is restless and slips by fits; at the mirror work they let their ordinary weaving go.
+		const weekEp = calmMotion ? undefined : episodeNow();
+		forPardisNow.value = !!(weekEp ?? episodeNow());
+		const weekTick = !weekEp ? -1 : weekEp.index * 100_000 + Math.floor(weekEp.since / (weekEp.kind === "fight" ? 3 : weekEp.kind === "still" ? 2 : 10));
+		if (weekTick !== lastWeekTick) {
+			lastWeekTick = weekTick;
+			if (weekTick >= 0) followSwitch();
+		}
+		const fightingNow = fightUnrest(weekEp);
+		const mirrorNow = mirrorLaid(weekEp);
+		const fightSlipping = fightingNow * (0.1 + 0.3 * Math.max(0, Math.sin(time * 0.7 + 0.4) * Math.sin(time * 0.29 + 2.1)));
+		const weekStill = stillAfter(weekEp);
+		const droppedNow = Math.max(tsunamiBusyNow, freshBusyNow, ranatBusyNow, alarmBusyNow, cycloneBusyNow, amokSlipping, fightSlipping, mirrorNow);
 		// (Nor is the sky opened while the strongest is stilling it.)
-		const stillingNow = amokStill !== undefined ? { share: amokStill } : stillingBegun(new Date(), stillAsked, pageOpened, stormAsked !== null);
+		const stillingNow = amokStill !== undefined ? { share: amokStill } : weekStill !== undefined ? { share: weekStill } : stillingBegun(new Date(), stillAsked, pageOpened, stormAsked !== null);
 		const stillingAny = stillingNow !== undefined;
 		// The storm is ceased (the owner, 21 October): as the stilling begins, the thirteen let go of
 		// raising it, Peta's weaves and the five's giving way over forty seconds, and the God's
@@ -1708,6 +1762,12 @@ onMounted(async () => {
 		const steadyExposure = exposure * lerp(1, lerp(2.5, 0.6, daylight), fury);
 		// (AgX is flatter than ACES was: a third of a stop more by day, none by night.)
 		renderer.toneMappingExposure = steadyExposure * (1 + 5 * flash) * (1 + 4 * moment.white * moment.veil) * lerp(1.32, 1, nightfall);
+		// The mirror work of the elements (mirror.ts), in the Storm for Pardis's quiet hours.
+		mirror.update(
+			mirrorNow > 0
+				? { laid: mirrorNow, time, boat: camera.position, ahead: skyAhead, light: waterUniforms.sunDirection.value, lightPower: lerp(0.55, 1, daylight), day: daylight, gain: 1.5 / steadyExposure, flash: Math.min(1.5, flash) }
+				: undefined,
+		);
 		grade.update({ day: daylight, night: nightfall * (1 - noonHeld), sunElevation: lerp(sunHeightNow, NOON_ELEVATION, noonHeld), storm: stormLevel.value, exposure: renderer.toneMappingExposure, film: filmLook.value, lit: freshAt !== undefined && liveOnly ? freshLight(freshAt) : 0 });
 		twilightUniforms.uTwilightLevel.value = twilightGlow / steadyExposure;
 		// The air it is worked out from is the air at the boat (not during the storm's story, which is staged).
@@ -1853,7 +1913,7 @@ onMounted(async () => {
 			gain: (0.3 + 0.6 * daylight + 0.6 * nightfall * (1 - darkness)) / steadyExposure,
 			// (Everything dropped at once for the rogue's wave: let go, not left to linger.)
 			dropped: droppedNow,
-			unrest: amokTiredNow,
+			unrest: Math.max(amokTiredNow, fightingNow),
 		});
 		if (showControls.value && Math.floor(time) !== toldAt) {
 			toldAt = Math.floor(time);
@@ -2507,6 +2567,7 @@ onMounted(async () => {
 		ranat.dispose();
 		alarm.dispose();
 		cyclone.dispose();
+		mirror.dispose();
 		stilling.dispose();
 		rainCut.dispose();
 		stopWatching();

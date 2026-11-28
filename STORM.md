@@ -1457,3 +1457,53 @@ storm, ?amok=150 at the linking, ?amok=off.
   edge breaking white on the horizon as the rain goes) and in the storm at 13:00; no errors. Not seen: in motion
   (the sets, the roll, the slams), on a phone. The four extra soundings of the sea each frame cost nothing to speak of.
 
+## 46. The Storm for Pardis (29 November to 6 December)
+
+The owner, the last work of the night of 28 November: "Have the channellers fight over how to weave over the next 48
+hours. I want catastrophic storms and lulls and new forms of channelling we haven't seen before that are delicate and
+beautiful like mirror work in Iran, but still flows and threads of the elements. They will continue this for a week so
+better get it right! ... Use the other storms at the same time. Dedicate this in the Menu as 'Storm for Pardis'." On
+for everyone for seven days from 05:00 on 29 November (NZDT): storm.json "forPardis" { from, days: 7 }. The menu's
+weather row reads "Storm for Pardis" all through it. storm-for-pardis.ts (the week), mirror.ts (the mirror work),
+OceanBackground.vue (the wiring).
+
+- **The week** is laid out once from its start as a calendar of episodes, from a seeded generator, so every visitor
+  sees the same episode at the same moment, as with real weather. Each episode leads to the next as a quarrel does: a
+  fight to a lull, to mirror work, or (fiercely in the first 48 hours) to a catastrophe; after the cyclone always a
+  stilling; after a catastrophe a lull. In the first 48 hours: 35 fights, 40 lulls, 22 times at the mirror work, 6
+  cyclones (each stilled after) and 6 of the tired ones' storms; in the five days after, 53 fights, 76 lulls, 62 times
+  at the mirror work, 2 cyclones and 6 of the tired ones. Every episode's own weather is eased in over its first
+  ninety seconds and out over its last, so one sea becomes the next without a jump.
+- **Fights** (12 to 30 minutes, to 20 after the first two days): three of them pull the weather three ways, Siuan's
+  will from the real wind's quarter, Leane's and Moiraine's a third of the compass either side, each winning for a
+  while in a slow, uneven contest (three sines out of step, the winner's weight to the fourth power): the wind swings
+  round to whoever is winning and hardens the harder two pull against each other (to some 90 km/h in the first two
+  days), squalls pass with rain and, early on, thunder, and a cross swell comes from the winner's quarter. Their
+  weaving is restless (`unrest` 0.9) and slips by fits.
+- **Lulls** (15 minutes to over an hour): the weather as it is, gentled (the wind to six tenths, the rain to three).
+- **The catastrophes are the site's own storms**, driven by the week's clock: the cyclone (25 to 40 minutes;
+  cyclone.ts, its rope, its permeation, its swells and wind), and the tired ones (§45: their sea run amok, the
+  strongest's brutal storm throwing the boat, all linked stilling it). While the week runs neither comes by its own
+  switch. After the cyclone, two and a half minutes of everyone linked, Siuan leading, stilling its weather (held as
+  it ended) back to the day: the site's stilling at the share the week's clock gives.
+- **The mirror work of the elements, āyeneh-kāri** (20 to 50 minutes; mirror.ts), the new form. Every channeller (all
+  but Ember) lays two fine threads of her element from her palms, out low over the sea, hair-fine at first, and up
+  over a vault standing on the water 240 m ahead with its axis across the view (radius 105 m), and down into the sea
+  beyond: each a helix over the vault, one of hers winding one way and one the other, so that where they cross they
+  make a lattice of long diamonds over the whole vault, as the ribs of a mirrored iwan do; but threads, flows, never
+  a figure (a dome would have gathered them to a point at its crown). Along every thread its element is set in small
+  mirrors, as hand-cut glass is set in plaster: two to its breadth, each a hand's breadth to a metre long and never
+  under three pixels, each tilted a little on its own with a fine seam between, each showing what a mirror there
+  would (the sky, or the sea below the horizon; the moon or the sun as a hard glint; the stars; the boat's lamps
+  behind the eye), so that as the vault breathes and the tilts turn a little, glints run over it. The silvering is the
+  element's: water cold, air white, fire warm (Leane's eager ones), akasha pale gold (Glass, Laeni, Manulani), earth
+  bronze (Keel, Ballast). A soft light of each thread's own runs out along it from her palms. Laid over fifty seconds
+  from the palms outward and let go over a minute; the weather calmed and cleared for it, and their ordinary weaving
+  let go. First drawn, the threads out of the palms stood as broad bands of big tiles beside the eye, so they are
+  hair-fine out of the palms and broaden towards the vault.
+- Seen in headless stills at 1280 by 720: the mirror work by night (a delicate lattice over the sea, glints along it)
+  and at 13:00 (faint silver threads against the sky); a fight; the cyclone; the stilling after it; the tired ones; the
+  plain site picking the week up by itself; no errors. Frame rate, headless: the mirror work 62 frames a second
+  against 36 in a lull (their ordinary weaving, let go for it, is the dearer). Not seen: anything in motion, a phone,
+  the mirror work at dusk or under a full moon high in the sky; whether the mirrored vault is seen again in the water.
+
