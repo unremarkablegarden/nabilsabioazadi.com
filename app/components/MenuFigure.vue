@@ -86,6 +86,8 @@ const leg = (from: number, to: number) =>
 const sailed = computed(() => leg(0, boat.value.done));
 const ahead = computed(() => leg(boat.value.done, 1));
 const here = computed(() => onPlot(boat.value.latitude, boat.value.longitude));
+// Tongatapu, the first place the boat turned for (VOYAGE.by).
+const whalesAndDolphins = onPlot(VOYAGE.by[0]!.latitude, VOYAGE.by[0]!.longitude);
 const parallels = [-30, -20, -10, 0, 10, 20].map((latitude) => ({ latitude, y: onPlot(latitude, 180).y }));
 const meridians = [170, 180, 190, 200].map((longitude) => ({ longitude, x: onPlot(0, longitude).x }));
 
@@ -144,7 +146,7 @@ const ticks = Array.from({ length: 36 }, (_, i) => {
 			<circle :cx="onPlot(VOYAGE.from.latitude, VOYAGE.from.longitude).x" :cy="onPlot(VOYAGE.from.latitude, VOYAGE.from.longitude).y" r="2.5" />
 			<circle :cx="onPlot(VOYAGE.to.latitude, VOYAGE.to.longitude).x" :cy="onPlot(VOYAGE.to.latitude, VOYAGE.to.longitude).y" r="2.5" />
 			<!-- Tongatapu, where the boat turned to for the whales and dolphins. -->
-			<circle :cx="onPlot(VOYAGE.by.latitude, VOYAGE.by.longitude).x" :cy="onPlot(VOYAGE.by.latitude, VOYAGE.by.longitude).y" r="1.6" />
+			<circle :cx="whalesAndDolphins.x" :cy="whalesAndDolphins.y" r="1.6" />
 			<circle :cx="here.x" :cy="here.y" r="1.6" class="solid" />
 			<circle :cx="here.x" :cy="here.y" r="5" />
 		</template>

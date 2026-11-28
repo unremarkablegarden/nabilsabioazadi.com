@@ -22,7 +22,17 @@ export const VOYAGE = {
 	// 11 km off Tongatapu's western end (1,467 m deep by GEBCO), and from there for Honolulu,
 	// still landing on 1 July. Until the turn it is exactly where it always was.
 	turns: new Date("2026-11-29T05:30:00+13:00"),
-	by: { name: "Tongatapu", latitude: -21.1, longitude: -175.45 },
+	// The places it makes for after the turn, in order, before Hawai'i: the water off Tongatapu; then,
+	// so as never to sail over land or reef, open water 25 km east of Tafahi (northern Tonga), 16 km
+	// off Savai'i's western end (Samoa), both of which lie across the shortest way on, and 24 km east
+	// of Fakaofo (Tokelau), whose reef it would otherwise graze. The whole way after the turn was
+	// checked against GEBCO's depths every two hours of sailing.
+	by: [
+		{ name: "Tongatapu", latitude: -21.1, longitude: -175.45 },
+		{ name: "Tafahi", latitude: -15.85, longitude: -173.48 },
+		{ name: "Savaiʻi", latitude: -13.55, longitude: -172.98 },
+		{ name: "Fakaofo", latitude: -9.42, longitude: -170.95 },
+	],
 };
 
 const RADIANS = Math.PI / 180;
@@ -86,20 +96,26 @@ function bearingFrom(from: Place, to: Place) {
 	return (bearing / RADIANS + 360) % 360;
 }
 
-// The way after the turn: from where the boat was then to the water off Tongatapu, then to Hawai'i,
-// at one speed that still lands it on 1 July.
+// The way after the turn: from where the boat was then, by each of the places in `VOYAGE.by`, to
+// Hawai'i, at one speed that still lands it on 1 July. Each leg is a great circle; `before` is how
+// much of the way (as an angle) lies behind its start, and `comesIn` the heading at its end.
 const TURN = onTheStraightWay(VOYAGE.turns);
-const TURN_POINT = onGlobe(TURN);
-const BY = onGlobe(VOYAGE.by);
-const TO_BY = angleBetween(TURN_POINT, BY);
-const BY_TO_END = angleBetween(BY, END);
-const AFTER_TURN = TO_BY + BY_TO_END;
+const WAY: Place[] = [TURN, ...VOYAGE.by, VOYAGE.to];
+let before = 0;
+const LEGS = WAY.slice(1).map((to, i) => {
+	const from = onGlobe(WAY[i]!);
+	const end = onGlobe(to);
+	const leg = { to, from, end, angle: angleBetween(from, end), before, comesIn: (bearingFrom(to, WAY[i]!) + 180) % 360 };
+	before += leg.angle;
+	return leg;
+});
+const AFTER_TURN = before;
 const TURN_TIME = VOYAGE.arrives.getTime() - VOYAGE.turns.getTime();
+const reached = (angle: number) => VOYAGE.turns.getTime() + (angle / AFTER_TURN) * TURN_TIME;
 // When the boat is off Tongatapu (about 23 December 2026).
-export const PASSES_BY = new Date(VOYAGE.turns.getTime() + (TO_BY / AFTER_TURN) * TURN_TIME);
-// The heading the boat comes in on off Tongatapu, and the one it lands at Honolulu with.
-const ARRIVING_BY = (bearingFrom(VOYAGE.by, fromGlobe(TURN_POINT)) + 180) % 360;
-const LANDING = (bearingFrom(VOYAGE.to, VOYAGE.by) + 180) % 360;
+export const PASSES_BY = new Date(reached(LEGS[1]!.before));
+// The heading it lands at Honolulu with.
+const LANDING = LEGS[LEGS.length - 1]!.comesIn;
 // The view comes round to a new heading over twenty minutes, slowly, never at a jump.
 const TURNING = 20 * 60_000;
 function comingRound(from: number, to: number, since: number) {
@@ -116,14 +132,11 @@ export function boatAt(date: Date) {
 	if (time <= VOYAGE.turns.getTime()) return onTheStraightWay(date);
 	const done = Math.min(1, (time - VOYAGE.leaves.getTime()) / (VOYAGE.arrives.getTime() - VOYAGE.leaves.getTime()));
 	const sailed = Math.min(1, (time - VOYAGE.turns.getTime()) / TURN_TIME) * AFTER_TURN;
-	const first = sailed < TO_BY;
-	const place = fromGlobe(first ? partWay(TURN_POINT, BY, TO_BY, sailed / TO_BY) : partWay(BY, END, BY_TO_END, (sailed - TO_BY) / BY_TO_END));
-	const bearing =
-		done >= 1
-			? LANDING
-			: first
-				? comingRound(TURN.bearing, bearingFrom(place, VOYAGE.by), time - VOYAGE.turns.getTime())
-				: comingRound(ARRIVING_BY, bearingFrom(place, VOYAGE.to), time - PASSES_BY.getTime());
+	let i = 0;
+	while (i < LEGS.length - 1 && sailed >= LEGS[i + 1]!.before) i++;
+	const leg = LEGS[i]!;
+	const place = fromGlobe(partWay(leg.from, leg.end, leg.angle, (sailed - leg.before) / leg.angle));
+	const bearing = done >= 1 ? LANDING : comingRound(i === 0 ? TURN.bearing : LEGS[i - 1]!.comesIn, bearingFrom(place, leg.to), time - reached(leg.before));
 	return {
 		...place,
 		bearing,
